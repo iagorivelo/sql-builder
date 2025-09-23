@@ -12,6 +12,7 @@ class Sql
 {
   protected $select;
   protected $query;
+  private $isPrepared = false;
 
   public function select($table = null)
   {
@@ -22,6 +23,8 @@ class Sql
 
   public function prepareSql(Select $select)
   {
+    $this->isPrepared = true;
+
     $query = "SELECT ";
 
     $cols = [];
@@ -84,6 +87,10 @@ class Sql
 
   public function execute()
   {
+    if (!$this->isPrepared) {
+      throw new \LogicException("You need call prepareSql() before execute().");
+    }
+
     $server   = 'localhost';
     $user     = 'user';
     $password = 'password';
