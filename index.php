@@ -9,11 +9,13 @@ $sql   = new Sql();
 $where = new Where();
 
 $where->equalTo('id', 1);
+$where->isNotNull('nome');
 
-$select = $sql->select('teste_tb')->columns([
+$select = $sql->select(['t' => 'teste_tb'])->columns([
   'nome'
 ])->where($where);
 
-$rs = $sql->prepareSql($select)->execute();
+// $rs = $sql->prepareSql($select)->execute();
+$sql->buildQuery($select);
 
-/* Retorno tem que ser parecido com essa consulta -> SELECT Aloha AS teste, cfpcnpj FROM alooooha WHERE cpfcnpj = '99999999999', nome = 'Teste' */
+/* Retorno tem que ser parecido com essa consulta -> SELECT nome FROM teste_tb AS t WHERE id = '1' AND nome IS NOT NULL */

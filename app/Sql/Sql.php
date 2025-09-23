@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace app\Sql;
 
 use app\Select\Select;
@@ -57,7 +59,7 @@ class Sql
     return $this;
   }
 
-  public function buildQuery($select)
+  public function buildQuery(Select $select)
   {
     $query = "SELECT ";
 
