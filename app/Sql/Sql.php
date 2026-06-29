@@ -5,112 +5,67 @@ declare(strict_types=1);
 namespace app\Sql;
 
 use app\Select\Select;
-use PDO;
-use PDOException;
+use app\Database\Connection;
 
 class Sql
 {
-  protected $select;
-  protected $query;
-  private $isPrepared = false;
-
-  public function select($table = null)
+  public function select(string|array|null $table = null): Select
   {
-    $this->select = new Select($table);
-
-    return $this->select;
+    return new Select($table);
   }
 
-  public function prepareSql(Select $select)
+  /**
+   * Monta a SQL parametrizada e retorna a query junto com os parâmetros.
+   * Pode ser usado para depuração ou para executar via PDO manualmente.
+   *
+   * @return array{sql: string, params: array<string, mixed>}
+   */
+  public function build(Select $select): array
   {
-    $this->isPrepared = true;
+    $columnsSql = !empty($select->getColumns())
+      ? $this->buildColumns($select->getColumns())
+      : '*';
 
-    $query = "SELECT ";
+    $sql    = "SELECT {$columnsSql} FROM {$select->getFrom()}";
+    $params = [];
+    $where  = $select->getWhere();
 
-    $cols = [];
-
-    foreach($select->getColumns() as $key => $value)
-    {
-      if(gettype($key) == 'string')
-      {
-        $cols[] = $value . ' AS ' . $key;
-      }
-      elseif(gettype($key) == 'integer')
-      {
-        $cols[] = $value;
-      }
+    if ($where !== null && !$where->isEmpty()) {
+      $sql   .= " WHERE {$where->getSql()}";
+      $params = $where->getParams();
     }
 
-    if($select->getColumns())
-    {
-      $query .= implode(', ', $cols);
-    }
-    else
-    {
-      $query .= '*';
-    }
-
-    $query .= " FROM {$select->getFrom()}";
-
-    if($select->getWhere())
-    {
-      $query .= " WHERE {$select->getWhere()->getConditions()}";
-    }
-
-    $this->query = $query;
-
-    return $this;
+    return ['sql' => $sql, 'params' => $params];
   }
 
-  public function buildQuery(Select $select)
+  /**
+   * Executa a query de forma segura com prepared statements.
+   *
+   * @return array<int, array<string, mixed>>
+   */
+  public function execute(Select $select): array
   {
-    $query = "SELECT ";
+    ['sql' => $sql, 'params' => $params] = $this->build($select);
 
-    if($select->getColumns())
-    {
-      $query .= implode(', ', $select->getColumns());
-    }
-    else
-    {
-      $query .= '*';
-    }
+    $stmt = Connection::getInstance()->prepare($sql);
+    $stmt->execute($params);
 
-    $query .= " FROM {$select->getFrom()}";
-
-    if($select->getWhere())
-    {
-      $query .= " WHERE {$select->getWhere()->getConditions()}";
-    }
-
-    return $query;
+    return $stmt->fetchAll();
   }
 
-  public function execute()
+  /**
+   * Monta a lista de colunas, suportando aliases: ['alias' => 'coluna'].
+   */
+  private function buildColumns(array $columns): string
   {
-    if (!$this->isPrepared) {
-      throw new \LogicException("You need call prepareSql() before execute().");
+    $parts = [];
+
+    foreach ($columns as $alias => $column) {
+      $parts[] = is_string($alias)
+        ? "{$column} AS {$alias}"
+        : $column;
     }
 
-    $server   = 'localhost';
-    $user     = 'user';
-    $password = 'password';
-    $database = 'db';
-
-    try
-    {
-      $conn = new PDO("mysql:host=$server;dbname=$database", $user, $password);
-      $conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-  
-      $stmt = $conn->prepare($this->query);
-      $stmt->execute();
-      
-      $result = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-      return count($result) > 0 ? $result : [];
-    }
-    catch(PDOException $e)
-    {
-      echo "Erro de conexão: " . $e->getMessage();
-    }
+    return implode(', ', $parts);
   }
 }
